@@ -5,16 +5,14 @@ from hashlib import sha256
 import http.client
 import json
 from pathlib import Path
-from queue import Queue
 import subprocess
-import tempfile
-from threading import Thread
 import time
 import unittest
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from agentcollusion_runtime import ClientError, ProtocolError, RuntimeClient, TransportError, utc_timestamp
+from support import RuntimeFixture
 
 ROOT = Path(__file__).resolve().parents[1]
 HIDDEN = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, 'CREATE_NO_WINDOW') else 0
@@ -23,32 +21,10 @@ HIDDEN = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, 'CREATE_NO_WINDOW') 
 class RuntimeIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        (ROOT / 'work').mkdir(exist_ok=True)
-        cls.temporary = tempfile.TemporaryDirectory(prefix='python-fixture-', dir=ROOT / 'work')
-        cls.directory = Path(cls.temporary.name)
-        cls.host = subprocess.Popen(['node', str(ROOT / 'tests/fixtures/runtime-host.mjs'), str(cls.directory)],
-            cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding='utf-8', creationflags=HIDDEN)
-        cls.addClassCleanup(cls.stop_host)
-        ready = Queue()
-        Thread(target=lambda: ready.put(cls.host.stdout.readline()), daemon=True).start()
-        line = ready.get(timeout=40)
-        if not line:
-            raise RuntimeError('Runtime fixture exited before startup.')
-        cls.fixture = json.loads(line)
+        scope = cls.enterClassContext(RuntimeFixture())
+        cls.directory = scope.directory
+        cls.fixture = scope.config
         cls.owner = RuntimeClient.from_config(cls.fixture['config'])
-
-    @classmethod
-    def stop_host(cls):
-        try:
-            if cls.host.poll() is None:
-                try:
-                    cls.host.communicate(input='close\n', timeout=15)
-                except subprocess.TimeoutExpired:
-                    cls.host.kill()
-                    cls.host.communicate(timeout=10)
-        finally:
-            cls.temporary.cleanup()
 
     def worker(self):
         identity = self.owner.create_agent({'id': 'python-' + uuid4().hex})

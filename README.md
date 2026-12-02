@@ -8,6 +8,8 @@ From a checked-out copy, install with `python -m pip install .`. Start a host an
 issue a private agent configuration using the existing
 [Runtime connection guide](https://github.com/agentcollusion/runtime#connect-your-agents).
 This client is tested against the public Runtime `0.1.0-beta.8` API.
+Use the [connection check](docs/connection-check.md) to compare a prepared
+configuration with your previously trusted signing pin and expected agent ID.
 See the [API reference](docs/api.md) for authority, delegation and replay behavior.
 The [two-process handoff example](examples/README.md) delivers a reviewed artifact
 and verifies its evidence without model inference.
