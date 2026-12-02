@@ -15,6 +15,8 @@ The checkout includes [VS Code tasks](docs/vscode.md) for that handoff and the
 integration tests.
 Use the [uncertain-call runbook](docs/uncertain-calls.md) to inspect lost replies
 without blindly creating new work.
+The [external-effect recovery example](examples/recovery.md) demonstrates an
+owner observation and a replay without a second dispatch after a host restart.
 
 ```python
 from agentcollusion_runtime import RuntimeClient

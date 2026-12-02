@@ -1,5 +1,8 @@
 # A reviewed handoff between two Python processes
 
+For a tool that writes an external record and then loses its result, use the
+separate [effect recovery example](recovery.md).
+
 This source example starts a real local Runtime host and two separate Python
 workers. A writer claims its task, writes a draft, delegates a narrower review,
 waits for that child to finish, and completes with the review digest. The

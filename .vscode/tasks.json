@@ -15,6 +15,19 @@
       "presentation": { "reveal": "always", "panel": "dedicated" }
     },
     {
+      "label": "AgentCollusion: Python effect recovery",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": [
+        "${workspaceFolder}/examples/recover-effect.py",
+        "--out",
+        "${workspaceFolder}/work/${input:recoveryRunName}"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
       "label": "AgentCollusion: Python integration tests",
       "type": "process",
       "command": "${command:python.interpreterPath}",
@@ -26,6 +39,12 @@
     }
   ],
   "inputs": [
+    {
+      "id": "recoveryRunName",
+      "type": "promptString",
+      "description": "A fresh simple recovery output folder name (must not already exist)",
+      "default": "vscode-effect-recovery"
+    },
     {
       "id": "handoffRunName",
       "type": "promptString",

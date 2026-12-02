@@ -12,10 +12,16 @@ the selected Python interpreter and places the result in `work/` for that name.
 An existing destination is refused before a host starts. Open its `report.json`
 and `result.md`; keep `private/` private.
 
+**AgentCollusion: Python effect recovery** runs the separate
+[external-effect recovery example](../examples/recovery.md). Use a fresh
+recovery folder and inspect `report.json`, the retained external evidence and
+owner observation. This fixture deliberately leaves the tool outcome uncertain;
+its report confirms observation and one dispatch, not a successful tool return.
+
 **AgentCollusion: Python integration tests** runs the same unittest command as
-CI, with that interpreter. Prepare the client and Node fixture before either
-task. These tasks do not install providers or perform model inference, and
-neither task runs automatically when the workspace opens.
+CI, with that interpreter. Prepare the client and Node fixture before these
+tasks. These tasks do not install providers or perform model inference, and
+none runs automatically when the workspace opens.
 
 The task configuration uses VS Code's
 [Python interpreter command variable](https://code.visualstudio.com/docs/debugtest/tasks)
