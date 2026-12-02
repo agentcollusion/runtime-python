@@ -83,8 +83,9 @@ invocation, and needs explicit authority after inspecting any uncertain effect.
 This does not make an external system generally idempotent.
 
 For submission, generate and persist an explicit `key` before the call. Retain it
-across a deliberately authorized replay of the exact request. Calling `submit`
-with a new key can create new work. There are no automatic retries, polling,
+across a deliberately authorized replay of the exact request from the same
+authenticated sender. Keys are scoped to that sender. Calling `submit` with a
+new key or a different sender can create new work. There are no automatic retries, polling,
 claim renewal or background threads in the client.
 
 The response cap applies to mutations as well as reads. Set it above the full
