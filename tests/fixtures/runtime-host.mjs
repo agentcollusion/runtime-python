@@ -38,8 +38,12 @@ const sink = await listen(httpServer((request, response) => {
 }), false);
 const origins = {};
 origins['lost-submission'] = await listen(httpsServer(tls, (request, response) => {
-  const forwarded = httpsRequest(new URL(request.url, host.url), {
-    method: request.method, headers: { ...request.headers, host: new URL(host.url).host }, ca: host.certificate,
+  if (request.method !== 'POST' || request.url !== '/v1/tasks') {
+    response.writeHead(404, { 'content-type': 'application/json' }).end('{}');
+    return;
+  }
+  const forwarded = httpsRequest(new URL('/v1/tasks', host.url), {
+    method: 'POST', headers: { ...request.headers, host: new URL(host.url).host }, ca: host.certificate,
   }, reply => {
     if (reply.statusCode !== 201) {
       response.writeHead(reply.statusCode, { 'content-type': 'application/json' });

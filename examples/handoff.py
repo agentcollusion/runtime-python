@@ -28,6 +28,15 @@ def write_json(file: Path, value):
         stream.write('\n')
 
 
+def read_started(host):
+    ready = Queue()
+    Thread(target=lambda: ready.put(host.stdout.readline(1024 * 1024 + 1)), daemon=True).start()
+    line = ready.get(timeout=30)
+    if not line or len(line) > 1024 * 1024:
+        raise RuntimeError('The local Runtime host did not start with a bounded reply.')
+    return json.loads(line)
+
+
 def wait_for(read, accept, seconds=20):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -170,6 +179,15 @@ def verify(*args):
     return value
 
 
+def retain_checkpoint(audit: Path, checkpoint: Path, fingerprint: str):
+    verify('verify', audit, '--fingerprint', fingerprint)
+    result = subprocess.run(['node', str(ROOT / 'node_modules/@agentcollusion/runtime/bin/agentcollusion.mjs'),
+        'checkpoint', str(audit), '--out', str(checkpoint), '--fingerprint', fingerprint],
+        cwd=ROOT, capture_output=True, timeout=20, creationflags=HIDDEN)
+    if result.returncode != 0 or not checkpoint.is_file():
+        raise RuntimeError('The Runtime evidence CLI did not retain the verified audit head.')
+
+
 def run_example(out: Path):
     # Reserve a new output, never overwrite a previous run or its credentials.
     out.mkdir(mode=0o700)
@@ -183,12 +201,7 @@ def run_example(out: Path):
     try:
         host = start_process(['node', str(Path(__file__).with_name('runtime-host.mjs')),
                               str(private / 'runtime')], private, 'host', stdout=subprocess.PIPE)
-        ready = Queue()
-        Thread(target=lambda: ready.put(host.stdout.readline(1024 * 1024 + 1)), daemon=True).start()
-        line = ready.get(timeout=30)
-        if not line or len(line) > 1024 * 1024:
-            raise RuntimeError('The local Runtime host did not start with a bounded reply.')
-        started = json.loads(line)
+        started = read_started(host)
         owner = RuntimeClient.from_config(started['config'], timeout_seconds=5)
         writer = owner.create_agent({'id': 'python-writer'})
         reviewer = owner.create_agent({'id': 'python-reviewer'})
