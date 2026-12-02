@@ -5,6 +5,10 @@ and `TransportError` (including `ProtocolError`) conservatively carry
 `may_have_committed=True`. This proves neither an effect nor its absence. Local
 validation can fail before submission without that flag. The client never retries.
 
+The [executable recovery example](../examples/recovery.md) writes a synthetic
+external record, preserves an uncertain invocation across an orderly restart,
+records an owner observation and verifies that replay adds no dispatch.
+
 1. **Pause further effects.** Retain the exact request, its caller-generated
    submission key, sender identity, task/tool IDs and responses. Inspect the host
    and external system before authorizing more work. A new task or key can
