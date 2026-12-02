@@ -1,0 +1,8 @@
+{
+  "name": "agentcollusion-runtime-python-integration",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@agentcollusion/runtime": "file:work/agentcollusion-runtime-0.1.0-beta.8.tgz"
+  }
+}
