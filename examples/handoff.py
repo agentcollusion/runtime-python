@@ -261,7 +261,7 @@ def run_example(out: Path):
     finally:
         stopped = cleanup(host, workers)
     if not stopped:
-        raise RuntimeError('The Runtime host did not stop normally; no success report was written.')
+        raise RuntimeError('An owned process did not stop normally; no success report was written.')
     report['ownedProcessesStopped'] = True
     write_json(out / 'report.json', report)
     print(json.dumps({'valid': True, 'report': str(out / 'report.json'), 'modelInference': False}))
