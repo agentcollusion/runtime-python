@@ -11,7 +11,6 @@ import re
 import ssl
 from typing import Any, Mapping
 from urllib.parse import quote, urlsplit
-from uuid import uuid4
 
 _CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 _ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,63}\Z")
@@ -62,7 +61,7 @@ def _header(value: str, label: str) -> str:
 
 
 def _segment(value: str) -> str:
-    if not isinstance(value, str) or not value:
+    if not isinstance(value, str) or not value or value in {".", ".."}:
         raise ValueError("Expected a nonempty resource ID.")
     return quote(value, safe="")
 
@@ -222,8 +221,8 @@ class RuntimeClient:
     def revoke_grant(self, grant_id: str) -> dict[str, Any]:
         return self._request("DELETE", f"grants/{_segment(grant_id)}")
 
-    def submit(self, task: Mapping[str, Any], key: str | None = None, claim_token: str | None = None) -> dict[str, Any]:
-        headers = {"Idempotency-Key": _header(key if key is not None else str(uuid4()), "idempotency key")}
+    def submit(self, task: Mapping[str, Any], key: str, claim_token: str | None = None) -> dict[str, Any]:
+        headers = {"Idempotency-Key": _header(key, "idempotency key")}
         if claim_token is not None:
             headers["X-Claim-Token"] = _credential(claim_token)
         return self._request("POST", "tasks", dict(task), headers)

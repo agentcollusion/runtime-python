@@ -1,5 +1,6 @@
 """Inspect an actual wheel before distribution; include no fixture state or credentials."""
 
+import ast
 from email.parser import BytesParser
 from pathlib import Path
 import sys
@@ -9,6 +10,12 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
 version = project['version']
+module = ast.parse((ROOT / 'src/agentcollusion_runtime/__init__.py').read_text(encoding='utf-8'))
+declared = [statement.value.value for statement in module.body
+            if isinstance(statement, ast.Assign) and isinstance(statement.value, ast.Constant)
+            and any(isinstance(target, ast.Name) and target.id == '__version__' for target in statement.targets)]
+if declared != [version]:
+    raise SystemExit('Python module version differs from package metadata.')
 prefix = f'agentcollusion_runtime-{version}.dist-info/'
 expected = {
     'agentcollusion_runtime/__init__.py', 'agentcollusion_runtime/client.py', 'agentcollusion_runtime/py.typed',

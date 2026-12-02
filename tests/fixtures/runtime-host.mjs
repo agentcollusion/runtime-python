@@ -1,19 +1,25 @@
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer as httpServer } from 'node:http';
-import { createServer as httpsServer } from 'node:https';
+import { createServer as httpsServer, request as httpsRequest } from 'node:https';
 import path from 'node:path';
 import { createRuntime } from '@agentcollusion/runtime/server';
 
 const root = process.argv[2];
 if (!root) throw new Error('A private fixture directory is required.');
-const counts = { check: 0, slow: 0 };
+const counts = new Map();
+function count(id) {
+  counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts.get(id);
+}
 const host = await createRuntime({ directory: path.join(root, 'runtime'), port: 0, tools: {
-  check: { run: () => ({ count: ++counts.check }) },
-  slow: { timeoutMs: 15000, async run() {
-    counts.slow++;
+  check: { run: ({ invocationId }) => ({ count: count(invocationId) }) },
+  uncertain: { run() { throw new Error('A synthetic effect has an unknown outcome.'); } },
+  'unsafe-number': { run: () => ({ value: 2 ** 60 }) },
+  slow: { timeoutMs: 15000, async run({ invocationId }) {
+    const attempts = count(invocationId);
     await new Promise(resolve => setTimeout(resolve, 2000));
-    return { count: counts.slow };
+    return { count: attempts };
   } },
 } });
 const other = await createRuntime({ directory: path.join(root, 'other-runtime'), port: 0 });
@@ -31,6 +37,22 @@ const sink = await listen(httpServer((request, response) => {
   response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ redirected }));
 }), false);
 const origins = {};
+origins['lost-submission'] = await listen(httpsServer(tls, (request, response) => {
+  const forwarded = httpsRequest(new URL(request.url, host.url), {
+    method: request.method, headers: { ...request.headers, host: new URL(host.url).host }, ca: host.certificate,
+  }, reply => {
+    if (reply.statusCode !== 201) {
+      response.writeHead(reply.statusCode, { 'content-type': 'application/json' });
+      reply.pipe(response);
+      return;
+    }
+    // Let the real host commit, then lose only the caller's response.
+    reply.resume();
+    reply.once('end', () => response.destroy());
+  });
+  forwarded.once('error', () => response.destroy());
+  request.pipe(forwarded);
+}));
 for (const mode of ['redirect', 'invalid-json', 'invalid-utf8', 'duplicate', 'nonfinite', 'array', 'html', 'oversized', 'error']) {
   origins[mode] = await listen(httpsServer(tls, (_request, response) => {
     const json = value => response.writeHead(200, { 'content-type': 'application/json' }).end(value);

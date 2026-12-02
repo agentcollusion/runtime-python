@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import http.client
 import json
 from pathlib import Path
@@ -67,7 +68,7 @@ class RuntimeIntegrationTests(unittest.TestCase):
         self.assertEqual(self.owner.info()['actor'], 'owner')
         worker_id, worker = self.worker()
         task = self.owner.submit({**self.task_input(worker_id, [{'operation': 'artifact.write', 'resource': 'report'}]),
-                                  'requiredArtifacts': ['report']})['task']
+                                  'requiredArtifacts': ['report']}, str(uuid4()))['task']
         self.assertIn(task['id'], [item['id'] for item in worker.inbox()['tasks']])
         claim = worker.claim(task['id'])
         worker.heartbeat(task['id'], claim['claimToken'])
@@ -89,7 +90,7 @@ class RuntimeIntegrationTests(unittest.TestCase):
 
     def test_scope_and_revocation_are_enforced_by_the_host(self):
         worker_id, worker = self.worker()
-        task = self.owner.submit(self.task_input(worker_id, [{'operation': 'artifact.write', 'resource': 'report'}]))['task']
+        task = self.owner.submit(self.task_input(worker_id, [{'operation': 'artifact.write', 'resource': 'report'}]), str(uuid4()))['task']
         claim = worker.claim(task['id'])
         with self.assertRaises(ClientError) as denied:
             worker.invoke_tool(task['id'], 'check', {}, claim['claimToken'])
@@ -117,7 +118,7 @@ class RuntimeIntegrationTests(unittest.TestCase):
     def test_a_client_timeout_does_not_automatically_repeat_a_tool(self):
         worker_id, worker = self.worker()
         data = self.task_input(worker_id, [{'operation': 'tool.invoke', 'resource': 'slow'}])
-        task = self.owner.submit(data)['task']
+        task = self.owner.submit(data, str(uuid4()))['task']
         claim = worker.claim(task['id'])
         config = {**self.fixture['config'], 'token': worker._token}
         impatient = RuntimeClient.from_config(config, timeout_seconds=1)
@@ -135,12 +136,107 @@ class RuntimeIntegrationTests(unittest.TestCase):
         self.assertEqual(replay['result']['count'], 1)
         self.assertTrue(replay['replayed'])
 
+    def test_delegation_requires_the_parent_claim_and_blocks_early_completion(self):
+        parent_id, parent = self.worker()
+        child_id, child = self.worker()
+        scope = [{'operation': 'artifact.write', 'resource': 'report'}]
+        task = self.owner.submit({**self.task_input(parent_id, [*scope,
+            {'operation': 'task.submit', 'resource': child_id}]), 'delegable': True}, str(uuid4()))['task']
+        claim = parent.claim(task['id'])
+        delegated = {**self.task_input(child_id, scope), 'authorityId': task['grantId'],
+                     'expiresAt': task['expiresAt']}
+        with self.assertRaises(ClientError) as denied:
+            parent.submit(delegated, str(uuid4()))
+        self.assertEqual(denied.exception.code, 'STALE_CLAIM')
+        submitted = parent.submit(delegated, str(uuid4()), claim_token=claim['claimToken'])['task']
+        self.assertEqual(submitted['parentTaskId'], task['id'])
+        self.assertEqual(submitted['parentGeneration'], claim['task']['generation'])
+        with self.assertRaises(ClientError) as pending:
+            parent.complete(task['id'], {}, claim['claimToken'])
+        self.assertEqual(pending.exception.code, 'CHILDREN_PENDING')
+        child_claim = child.claim(submitted['id'])
+        self.assertEqual(child.fail(submitted['id'], {'reason': 'fixture decline'}, child_claim['claimToken'])['state'], 'failed')
+        self.assertEqual(parent.complete(task['id'], {'childDeclined': True}, claim['claimToken'])['state'], 'completed')
+
+    def test_root_revocation_blocks_delegation_and_revoked_identity_cannot_connect(self):
+        sender_id, sender = self.worker()
+        recipient_id, recipient = self.worker()
+        scope = [{'operation': 'artifact.write', 'resource': 'report'}]
+        authority = self.owner.grant({'to': sender_id, 'permissions': [*scope,
+            {'operation': 'task.submit', 'resource': recipient_id}], 'delegable': True,
+            'expiresAt': self.task_input(sender_id, scope)['expiresAt']})
+        request = {**self.task_input(recipient_id, scope), 'expiresAt': authority['expiresAt'],
+                   'authorityId': authority['id']}
+        task = sender.submit(request, str(uuid4()))['task']
+        claim = recipient.claim(task['id'])
+        self.owner.revoke_grant(authority['id'])
+        with self.assertRaises(ClientError) as denied:
+            recipient.put_artifact(task['id'], 'report', {}, claim['claimToken'])
+        self.assertEqual(denied.exception.code, 'STALE_CLAIM')
+        self.assertEqual(self.owner.task(task['id'])['state'], 'cancelled')
+        with self.assertRaises(ClientError) as denied:
+            sender.submit(request, str(uuid4()))
+        self.assertEqual(denied.exception.code, 'GRANT_INACTIVE')
+        other = self.owner.submit(self.task_input(recipient_id, scope), str(uuid4()))['task']
+        self.assertEqual(self.owner.cancel(other['id'])['state'], 'cancelled')
+        self.owner.revoke_agent(sender_id)
+        with self.assertRaises(ClientError) as denied:
+            sender.info()
+        self.assertEqual(denied.exception.status, 401)
+        self.assertIn(recipient_id, [item['id'] for item in self.owner.agents()['agents']])
+
+    def test_only_the_owner_can_record_an_uncertain_tool_observation(self):
+        worker_id, worker = self.worker()
+        task = self.owner.submit(self.task_input(worker_id,
+            [{'operation': 'tool.invoke', 'resource': 'uncertain'}]), str(uuid4()))['task']
+        claim = worker.claim(task['id'])
+        invocation = worker.invoke_tool(task['id'], 'uncertain', {}, claim['claimToken'])
+        self.assertEqual(invocation['state'], 'uncertain')
+        self.assertEqual(self.owner.inspect_tool(invocation['id'])['reason'], 'handler_error')
+        observation = {'disposition': 'effect_not_observed',
+                       'evidenceSha256': sha256(b'synthetic local fixture observation').hexdigest()}
+        with self.assertRaises(ClientError) as denied:
+            worker.reconcile_tool(invocation['id'], observation)
+        self.assertEqual(denied.exception.code, 'OWNER_REQUIRED')
+        recorded = self.owner.reconcile_tool(invocation['id'], observation)
+        self.assertEqual(recorded['reconciliation']['evidenceSha256'], observation['evidenceSha256'])
+        self.assertTrue(self.owner.reconcile_tool(invocation['id'], observation)['replayed'])
+        replay = worker.invoke_tool(task['id'], 'uncertain', {}, claim['claimToken'])
+        self.assertEqual(replay['id'], invocation['id'])
+        self.assertEqual(replay['state'], 'uncertain')
+        self.assertTrue(replay['replayed'])
+
+    def test_a_lost_submission_reply_can_be_explicitly_replayed_with_the_retained_key(self):
+        worker_id, _ = self.worker()
+        request = self.task_input(worker_id, [{'operation': 'artifact.write', 'resource': 'report'}])
+        key = str(uuid4())
+        lost = RuntimeClient.from_config({**self.fixture['config'], 'url': self.fixture['origins']['lost-submission']})
+        before = len(self.owner.tasks()['tasks'])
+        with self.assertRaises(TransportError) as failed:
+            lost.submit(request, key)
+        self.assertTrue(failed.exception.may_have_committed)
+        self.assertEqual(len(self.owner.tasks()['tasks']), before + 1)
+        replay = self.owner.submit(request, key)
+        self.assertTrue(replay['replayed'])
+        self.assertEqual(len(self.owner.tasks()['tasks']), before + 1)
+
     def test_only_the_explicit_ca_is_trusted(self):
         wrong = RuntimeClient.from_config({**self.fixture['config'], 'ca': self.fixture['otherCa']})
         with self.assertRaises(TransportError) as rejected:
             wrong.info()
         self.assertEqual(rejected.exception.code, 'TLS_VERIFICATION')
         self.assertFalse(rejected.exception.may_have_committed)
+
+    def test_host_rejects_unsafe_tool_numbers_without_poisoning_audit_exports(self):
+        worker_id, worker = self.worker()
+        task = self.owner.submit(self.task_input(worker_id,
+            [{'operation': 'tool.invoke', 'resource': 'unsafe-number'}]), str(uuid4()))['task']
+        claim = worker.claim(task['id'])
+        reply = worker.invoke_tool(task['id'], 'unsafe-number', {}, claim['claimToken'])
+        self.assertEqual(reply['state'], 'uncertain')
+        self.assertEqual(reply['reason'], 'invalid_result')
+        self.assertEqual(self.owner.inspect_tool(reply['id'])['state'], 'uncertain')
+        self.assertGreater(len(self.owner.audit()['payload']['events']), 0)
 
     def test_unexpected_replies_are_bounded_and_redirects_do_not_receive_credentials(self):
         for mode, code in [('invalid-json', 'INVALID_JSON'), ('invalid-utf8', 'INVALID_JSON'), ('duplicate', 'INVALID_JSON'),
@@ -176,9 +272,14 @@ class RuntimeIntegrationTests(unittest.TestCase):
             RuntimeClient.from_config({**self.fixture['config'], 'ca': ''})
         worker_id, _ = self.worker()
         before = len(self.owner.tasks()['tasks'])
+        with self.assertRaises(TypeError):
+            self.owner.submit(self.task_input(worker_id, []))
+        for resource in ['.', '..']:
+            with self.assertRaises(ValueError):
+                self.owner.task(resource)
         for value in [{1: 'integer key', '1': 'string key'}, 10 ** 1000, float('nan'), object()]:
             with self.assertRaises(ValueError):
-                self.owner.submit({**self.task_input(worker_id, []), 'input': value})
+                self.owner.submit({**self.task_input(worker_id, []), 'input': value}, str(uuid4()))
         self.assertEqual(len(self.owner.tasks()['tasks']), before)
 
 
