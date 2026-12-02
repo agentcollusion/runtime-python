@@ -52,6 +52,11 @@ host-reported lease eligibility.
 From a project with Runtime installed, verify saved audits, receipts and JSON
 artifacts using independently pinned signing fingerprints and retained heads:
 
+In beta.8, the artifact command below applies to `completed` or `failed` task
+events. A cancellation receipt can verify the cancellation; it does not bind
+partial artifacts as delivered outputs. A verified artifact from a failed task
+also does not establish acceptance.
+
 ```text
 npm exec -- agentcollusion verify audit.json --fingerprint TRUSTED_SHA256 --checkpoint retained-head.json
 npm exec -- agentcollusion verify receipt.json --audit audit.json --fingerprint TRUSTED_SHA256 --checkpoint retained-head.json

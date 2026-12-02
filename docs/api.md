@@ -113,6 +113,11 @@ Verify exported signatures and artifact digests with Runtime's separate evidence
 CLI and independently pinned signing keys. This Python client has no signing or
 Ed25519 verification implementation.
 
+In the public beta.8, `verify-artifact` checks digests bound to a `completed`
+or `failed` task event and refuses a `cancelled` receipt. Use `verify` to check
+cancellation evidence; keep its partial outputs as records of unfinished work.
+A valid artifact digest from a failed task does not mark the work accepted.
+
 ## Find an invocation after a lost reply
 
 The owner can export `audit()` and locate a `tool.started` event for the known
