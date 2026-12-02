@@ -251,7 +251,7 @@ def run_example(out: Path):
             raise RuntimeError('The verified delivery differs from the draft submitted for review.')
         if not isinstance(review, dict) or review.get('accepted') is not True:
             raise RuntimeError('The verified review did not accept the delivered draft.')
-        with (out / 'result.md').open('x', encoding='utf-8') as stream:
+        with (out / 'result.md').open('x', encoding='utf-8', newline='') as stream:
             stream.write(draft['markdown'])
         write_json(out / 'pins.json', {'runtimeId': started['runtimeId'], 'signingFingerprint': started['fingerprint'],
             'tlsCertificateSha256': sha256(ssl.PEM_cert_to_DER_cert(started['config']['ca'])).hexdigest()})

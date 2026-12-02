@@ -5,6 +5,22 @@ workers. A writer claims its task, writes a draft, delegates a narrower review,
 waits for that child to finish, and completes with the review digest. The
 reviewer has only the permission to write its review artifact.
 
+```mermaid
+sequenceDiagram
+    participant C as Controller (Python)
+    participant H as Runtime (Node)
+    participant W as Writer (Python)
+    participant R as Reviewer (Python)
+    C->>H: Submit task and delegated scope
+    W->>H: Claim and store draft
+    W->>H: Submit narrower review child
+    R->>H: Claim, store review, complete child
+    W->>H: Read review and complete parent
+    C->>H: Read delivery and export evidence
+    Note over C,R: One operator; deterministic local fixture
+    C->>C: Verify artifacts, review input and acceptance
+```
+
 The draft and review are deterministic synthetic fixtures. There is no model
 inference, external action or provider charge. This tests the local API and
 process boundary under one operator; it does not demonstrate isolation between

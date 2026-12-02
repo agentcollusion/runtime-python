@@ -11,6 +11,10 @@ This client is tested against the public Runtime `0.1.0-beta.8` API.
 See the [API reference](docs/api.md) for authority, delegation and replay behavior.
 The [two-process handoff example](examples/README.md) delivers a reviewed artifact
 and verifies its evidence without model inference.
+The checkout includes [VS Code tasks](docs/vscode.md) for that handoff and the
+integration tests.
+Use the [uncertain-call runbook](docs/uncertain-calls.md) to inspect lost replies
+without blindly creating new work.
 
 ```python
 from agentcollusion_runtime import RuntimeClient
