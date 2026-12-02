@@ -136,5 +136,5 @@ previous checkpoint, independently verify the first audit and retain its head
 for future comparisons; never silently replace the old pin or checkpoint.
 
 These are existing beta.8 behaviors, documented in the pinned host's
-[tool recovery](https://github.com/agentcollusion/runtime/tree/99c05f3752532469fd2e7d415ec496d296f7ca08#guarded-host-tools)
+[tool recovery](https://github.com/agentcollusion/runtime/tree/99c05f3752532469fd2e7d415ec496d296f7ca08#contract-and-recovery)
 and [evidence guide](https://github.com/agentcollusion/runtime/tree/99c05f3752532469fd2e7d415ec496d296f7ca08).
