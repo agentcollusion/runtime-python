@@ -1,7 +1,13 @@
-# A reviewed handoff between two Python processes
+# Python Runtime examples
 
-For a tool that writes an external record and then loses its result, use the
-separate [effect recovery example](recovery.md).
+| Example | What it exercises |
+| --- | --- |
+| [Connection check](../docs/connection-check.md) | One authenticated GET with a prior CA, signing pin and expected actor. |
+| [Reviewed handoff](#a-reviewed-handoff-between-two-python-processes) | Separate writer/reviewer processes, delegated scope and verified delivery. |
+| [External-effect recovery](recovery.md) | Owner observation after an external fixture write and an orderly host restart. |
+| [Lost replies](lost-replies.md) | Accepted submission replay and lease recovery after two real HTTPS reply losses. |
+
+## A reviewed handoff between two Python processes
 
 This source example starts a real local Runtime host and two separate Python
 workers. A writer claims its task, writes a draft, delegates a narrower review,

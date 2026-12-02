@@ -19,6 +19,8 @@ Use the [uncertain-call runbook](docs/uncertain-calls.md) to inspect lost replie
 without blindly creating new work.
 The [external-effect recovery example](examples/recovery.md) demonstrates an
 owner observation and a replay without a second dispatch after a host restart.
+The [lost-reply example](examples/lost-replies.md) recovers one accepted task
+after actual submission and claim replies are discarded.
 
 ```python
 from agentcollusion_runtime import RuntimeClient

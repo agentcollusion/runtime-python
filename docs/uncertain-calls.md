@@ -8,6 +8,9 @@ validation can fail before submission without that flag. The client never retrie
 The [executable recovery example](../examples/recovery.md) writes a synthetic
 external record, preserves an uncertain invocation across an orderly restart,
 records an owner observation and verifies that replay adds no dispatch.
+The [lost-reply example](../examples/lost-replies.md) separately drops actual
+submission and claim replies and recovers one task using the retained key and
+host-reported lease eligibility.
 
 1. **Pause further effects.** Retain the exact request, its caller-generated
    submission key, sender identity, task/tool IDs and responses. Inspect the host

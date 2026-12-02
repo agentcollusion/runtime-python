@@ -5,6 +5,7 @@ from hashlib import sha256
 import http.client
 import json
 from pathlib import Path
+import ssl
 import subprocess
 import time
 import unittest
@@ -206,6 +207,21 @@ class RuntimeIntegrationTests(unittest.TestCase):
         self.assertEqual(replay['id'], invocation['id'])
         self.assertEqual(replay['state'], 'uncertain')
         self.assertTrue(replay['replayed'])
+
+    def test_loss_fixture_only_forwards_the_exact_submission_path(self):
+        origin = urlsplit(self.fixture['origins']['lost-submission'])
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.load_verify_locations(cadata=self.fixture['config']['ca'])
+        for target in ['/v1/info', self.fixture['config']['url'] + '/v1/info']:
+            with self.subTest(target_kind='absolute' if target.startswith('https:') else 'relative'):
+                connection = http.client.HTTPSConnection(origin.hostname, origin.port, context=context, timeout=3)
+                try:
+                    connection.request('GET', target, headers={'Authorization': 'Bearer ' + self.fixture['config']['token']})
+                    response = connection.getresponse()
+                    response.read(65536)
+                    self.assertEqual(response.status, 404)
+                finally:
+                    connection.close()
 
     def test_a_lost_submission_reply_can_be_explicitly_replayed_with_the_retained_key(self):
         worker_id, _ = self.worker()

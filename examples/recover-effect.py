@@ -7,26 +7,19 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
-from queue import Queue
 import ssl
 import subprocess
-from threading import Thread
 from uuid import uuid4
 
 from agentcollusion_runtime import ClientError, RuntimeClient, utc_timestamp
-from handoff import HIDDEN, ROOT, cleanup, start_process, stop_process, verify, write_json
+from handoff import cleanup, read_started, retain_checkpoint, start_process, stop_process, verify, write_json
 
 
 def start_host(private: Path, label: str):
     host = start_process(['node', str(Path(__file__).with_name('recovery-host.mjs')), str(private)],
                          private, label, stdout=subprocess.PIPE)
     try:
-        ready = Queue()
-        Thread(target=lambda: ready.put(host.stdout.readline(1024 * 1024 + 1)), daemon=True).start()
-        line = ready.get(timeout=30)
-        if not line or len(line) > 1024 * 1024:
-            raise RuntimeError('The recovery fixture did not start with a bounded reply.')
-        return host, json.loads(line)
+        return host, read_started(host)
     except BaseException:
         cleanup(host, [])
         raise
@@ -90,12 +83,7 @@ def run_example(out: Path):
             raise RuntimeError('The fixture did not reproduce an uncertain handler outcome.')
         write_json(out / 'uncertain-invocation.json', call)
         write_json(out / 'audit-before-restart.json', owner.audit())
-        verify('verify', out / 'audit-before-restart.json', '--fingerprint', started['fingerprint'])
-        checkpointed = subprocess.run(['node', str(ROOT / 'node_modules/@agentcollusion/runtime/bin/agentcollusion.mjs'),
-            'checkpoint', str(out / 'audit-before-restart.json'), '--out', str(out / 'retained-head.json'),
-            '--fingerprint', started['fingerprint']], cwd=ROOT, capture_output=True, timeout=20, creationflags=HIDDEN)
-        if checkpointed.returncode != 0 or not (out / 'retained-head.json').is_file():
-            raise RuntimeError('The Runtime evidence CLI did not retain the verified audit head.')
+        retain_checkpoint(out / 'audit-before-restart.json', out / 'retained-head.json', started['fingerprint'])
         # An orderly restart tests persistence after the uncertain outcome. This
         # does not simulate power loss, a corrupt disk or an OS process crash.
         if not stop_process(host):
