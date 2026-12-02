@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from queue import Queue
 import ssl
@@ -86,16 +87,21 @@ def run_worker(role):
 
 
 def start_process(argv, private: Path, label: str, *, stdout=subprocess.DEVNULL):
-    with (private / f'{label}.stderr.log').open('xb') as error:
+    descriptor = os.open(private / f'{label}.stderr.log', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, 'wb') as error:
         return subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.PIPE, stdout=stdout,
                                 stderr=error, creationflags=HIDDEN)
 
 
 def send_config(process, config):
     try:
-        process.stdin.write(json.dumps(config).encode('utf-8'))
+        try:
+            process.stdin.write(json.dumps(config).encode('utf-8'))
+        finally:
+            process.stdin.close()
+    except OSError:
+        raise RuntimeError('The worker exited before receiving its private configuration.') from None
     finally:
-        process.stdin.close()
         process.stdin = None
 
 
@@ -128,6 +134,30 @@ def wait_for_workers(processes):
     raise RuntimeError('The Python workers exceeded their shared deadline.')
 
 
+def cleanup(host, workers):
+    clean = True
+    for process in workers:
+        try:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=8)
+        except BaseException:
+            # Still attempt every remaining owned process before propagating the
+            # original failure or refusing a success report.
+            clean = False
+    if host is not None:
+        try:
+            clean = stop_process(host) and clean
+        except BaseException:
+            clean = False
+        finally:
+            try:
+                host.stdout.close()
+            except BaseException:
+                clean = False
+    return clean
+
+
 def verify(*args):
     cli = ROOT / 'node_modules/@agentcollusion/runtime/bin/agentcollusion.mjs'
     result = subprocess.run(['node', str(cli), *map(str, args)], cwd=ROOT,
@@ -142,9 +172,9 @@ def verify(*args):
 
 def run_example(out: Path):
     # Reserve a new output, never overwrite a previous run or its credentials.
-    out.mkdir()
+    out.mkdir(mode=0o700)
     private = out / 'private'
-    private.mkdir()
+    private.mkdir(mode=0o700)
     (out / '.gitignore').write_text('private/\n', encoding='utf-8')
     host = None
     workers = []
@@ -175,16 +205,19 @@ def run_example(out: Path):
         for role, identity in [('reviewer', reviewer), ('writer', writer)]:
             process = start_process([sys.executable, str(Path(__file__)), '--worker', role], private, role)
             workers.append(process)
-            send_config(process, {'config': {**started['config'], 'token': identity['token']},
-                'taskId': task['id'], 'reviewerId': reviewer['id'], 'childKey': keys['child'],
-                'submissionFile': str(out / 'child-submission.json')})
+            context = {'config': {**started['config'], 'token': identity['token']}}
+            if role == 'writer':
+                context.update(taskId=task['id'], reviewerId=reviewer['id'], childKey=keys['child'],
+                               submissionFile=str(out / 'child-submission.json'))
+            send_config(process, context)
         wait_for_workers(workers)
         final = owner.task(task['id'])
         if final['state'] != 'completed' or final['result'].get('reviewed') is not True:
             raise RuntimeError('The writer did not deliver a reviewed result.')
         child_id = final['result']['reviewTaskId']
         child = owner.task(child_id)
-        if (child['state'] != 'completed' or child['parentTaskId'] != task['id'] or
+        if (child['state'] != 'completed' or child['to'] != reviewer['id'] or
+                child['from'] != writer['id'] or child['parentTaskId'] != task['id'] or
                 child['parentGeneration'] != final['generation']):
             raise RuntimeError('The review is not a completed child of this task.')
         # Close issued agent authority before the final audit export.
@@ -193,6 +226,7 @@ def run_example(out: Path):
         audit = out / 'audit.json'
         write_json(audit, owner.audit())
         checks = []
+        verified_values = {}
         for label, task_id, artifact_id in [('writer', task['id'], 'draft'), ('reviewer', child_id, 'review')]:
             receipt = out / f'{label}-receipt.json'
             artifact = out / f'{artifact_id}.json'
@@ -206,24 +240,26 @@ def run_example(out: Path):
                 raise RuntimeError('The delivered artifact digest differs from the verified export.')
             if label == 'reviewer' and checked['sha256'] != final['result']['reviewSha256']:
                 raise RuntimeError('The writer referenced a different review artifact.')
+            verified_values[artifact_id] = value['value']
             checks.append({'role': label, 'taskId': task_id, 'artifactId': artifact_id,
                            'sha256': checked['sha256'], 'verified': True})
-        draft = owner.artifact(task['id'], 'draft')['value']['markdown']
+        draft = verified_values['draft']
+        review = verified_values['review']
+        if not isinstance(draft, dict) or set(draft) != {'markdown'} or not isinstance(draft['markdown'], str):
+            raise RuntimeError('The verified draft does not match the example document format.')
+        if child['input'].get('draft') != draft:
+            raise RuntimeError('The verified delivery differs from the draft submitted for review.')
+        if not isinstance(review, dict) or review.get('accepted') is not True:
+            raise RuntimeError('The verified review did not accept the delivered draft.')
         with (out / 'result.md').open('x', encoding='utf-8') as stream:
-            stream.write(draft)
+            stream.write(draft['markdown'])
         write_json(out / 'pins.json', {'runtimeId': started['runtimeId'], 'signingFingerprint': started['fingerprint'],
             'tlsCertificateSha256': sha256(ssl.PEM_cert_to_DER_cert(started['config']['ca'])).hexdigest()})
         report = {'format': 'agentcollusion-python-handoff/v1', 'kind': 'synthetic-local-fixture',
                   'sameOperator': True, 'modelInference': False, 'writerPid': workers[1].pid,
                   'reviewerPid': workers[0].pid, 'checks': checks}
     finally:
-        for process in workers:
-            if process.poll() is None:
-                process.kill()
-                process.wait(timeout=8)
-        if host is not None:
-            stopped = stop_process(host)
-            host.stdout.close()
+        stopped = cleanup(host, workers)
     if not stopped:
         raise RuntimeError('The Runtime host did not stop normally; no success report was written.')
     report['ownedProcessesStopped'] = True

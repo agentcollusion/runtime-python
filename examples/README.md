@@ -28,6 +28,10 @@ actual artifact files against their signed digests, using Runtime's separate
 Node evidence CLI. It checks the parent's reference to the child's review
 digest. It revokes both agent identities, stops its own workers and host, then
 writes `report.json` only if the delivery and verification succeeded.
+The owner also checks that the verified draft is the child's actual review
+input, the reviewer is the expected agent, and the verified review accepts it.
+`result.md` is written from that verified draft. A signature alone cannot make
+an unreviewed or rejected document an accepted delivery.
 
 Outputs include `result.md`, `draft.json`, `review.json`, the two receipts,
 `audit.json`, `pins.json`, retained submission keys and exact submission inputs.
