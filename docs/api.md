@@ -75,9 +75,12 @@ in an agent's prompt, enforce these rules.
 
 A successful `invoke_tool` HTTP reply can report `started`, `returned`,
 `uncertain` or `not_dispatched`. Read the state before consuming a result. The
-host's durable replay identity is task, claim generation and tool ID: the same
-arguments return the existing invocation; changed arguments conflict. This does
-not make a new task, new claim or external system generally idempotent.
+host's durable replay identity is task ID and tool ID: the same arguments return
+the existing invocation even after a claim changes; changed arguments conflict.
+A current authorized claim is still required. A new claim does not authorize a
+second dispatch of that task/tool pair. A separate task is required for another
+invocation, and needs explicit authority after inspecting any uncertain effect.
+This does not make an external system generally idempotent.
 
 For submission, generate and persist an explicit `key` before the call. Retain it
 across a deliberately authorized replay of the exact request. Calling `submit`
@@ -108,3 +111,30 @@ effect. Keep the underlying observation evidence independently.
 Verify exported signatures and artifact digests with Runtime's separate evidence
 CLI and independently pinned signing keys. This Python client has no signing or
 Ed25519 verification implementation.
+
+## Find an invocation after a lost reply
+
+The owner can export `audit()` and locate a `tool.started` event for the known
+task and tool. The signed audit envelope stores events in `payload.events`;
+the event's `detail.invocationId` is the ID for `inspect_tool`. The event also
+records the original claim generation and input digest. Do not invent a new
+tool call merely because its reply or invocation ID was lost.
+
+Verify saved evidence with the separate Runtime CLI before relying on an export.
+For example, from a project with Runtime installed:
+
+```text
+npm exec -- agentcollusion trace audit.json --fingerprint TRUSTED_SHA256 --checkpoint retained-head.json --task TASK_ID --limit 30
+```
+
+Use independently obtained signing fingerprints and a checkpoint retained under
+the verifier's control. `trace` verifies the complete export before filtering;
+its output is an unsigned summary, so retain the original signed audit. A
+matching retained history does not establish freshness or external success,
+and cannot detect a fork occurring entirely after the retained head. Without a
+previous checkpoint, independently verify the first audit and retain its head
+for future comparisons; never silently replace the old pin or checkpoint.
+
+These are existing beta.8 behaviors, documented in the pinned host's
+[tool recovery](https://github.com/agentcollusion/runtime/tree/99c05f3752532469fd2e7d415ec496d296f7ca08#guarded-host-tools)
+and [evidence guide](https://github.com/agentcollusion/runtime/tree/99c05f3752532469fd2e7d415ec496d296f7ca08).

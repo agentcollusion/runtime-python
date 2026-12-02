@@ -136,6 +136,31 @@ class RuntimeIntegrationTests(unittest.TestCase):
         self.assertEqual(replay['result']['count'], 1)
         self.assertTrue(replay['replayed'])
 
+    def test_a_new_claim_does_not_create_a_second_tool_dispatch(self):
+        worker_id, worker = self.worker()
+        task = self.owner.submit(self.task_input(worker_id,
+            [{'operation': 'tool.invoke', 'resource': 'check'}]), str(uuid4()))['task']
+        claim = worker.claim(task['id'], lease_ms=2000)
+        invocation = worker.invoke_tool(task['id'], 'check', {}, claim['claimToken'])
+        deadline = time.monotonic() + 6
+        while not any(item['id'] == task['id'] and item['claimable'] for item in worker.inbox()['tasks']):
+            self.assertLess(time.monotonic(), deadline, 'The fixture claim did not become recoverable.')
+            time.sleep(0.05)
+        next_claim = worker.claim(task['id'])
+        self.assertEqual(next_claim['task']['generation'], claim['task']['generation'] + 1)
+        with self.assertRaises(ClientError) as stale:
+            worker.invoke_tool(task['id'], 'check', {}, claim['claimToken'])
+        self.assertEqual(stale.exception.code, 'STALE_CLAIM')
+        replay = worker.invoke_tool(task['id'], 'check', {}, next_claim['claimToken'])
+        self.assertEqual(replay['id'], invocation['id'])
+        self.assertTrue(replay['replayed'])
+        self.assertEqual(replay['result']['count'], 1)
+        self.assertEqual(self.owner.inspect_tool(invocation['id'])['generation'], claim['task']['generation'])
+        with self.assertRaises(ClientError) as conflict:
+            worker.invoke_tool(task['id'], 'check', {'different': True}, next_claim['claimToken'])
+        self.assertEqual(conflict.exception.code, 'TOOL_INPUT_CONFLICT')
+        worker.complete(task['id'], {'recoveredInvocationId': invocation['id']}, next_claim['claimToken'])
+
     def test_delegation_requires_the_parent_claim_and_blocks_early_completion(self):
         parent_id, parent = self.worker()
         child_id, child = self.worker()
