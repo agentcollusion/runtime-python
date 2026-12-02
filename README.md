@@ -9,6 +9,8 @@ issue a private agent configuration using the existing
 [Runtime connection guide](https://github.com/agentcollusion/runtime#connect-your-agents).
 This client is tested against the public Runtime `0.1.0-beta.8` API.
 See the [API reference](docs/api.md) for authority, delegation and replay behavior.
+The [two-process handoff example](examples/README.md) delivers a reviewed artifact
+and verifies its evidence without model inference.
 
 ```python
 from agentcollusion_runtime import RuntimeClient
