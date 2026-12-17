@@ -1,5 +1,7 @@
 # AgentCollusion Runtime for Python
 
+[AgentCollusion](https://agentcollusion.ai/) · [Runtime overview](https://agentcollusion.ai/service/runtime) · [Research and news](https://agentcollusion.ai/news)
+
 An alpha Python client connecting an existing agent loop to an explicitly trusted Runtime host.
 The host owns task scope, claims, durable tools and evidence. No model inference
 or additional Python dependency is needed by this client.
