@@ -4,9 +4,14 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const filename = 'agentcollusion-runtime-0.1.0-beta.8.tgz';
 const expected = '645fd72d70c5decd60cf5f58b998c96cf692955f1b0c14835a57dd31081ea16f';
 const size = 59593;
-const reply = await fetch(`https://agentcollusion.ai/downloads/${filename}`, {
-  redirect: 'error', signal: AbortSignal.timeout(15000),
+const release = await fetch(`https://github.com/agentcollusion/runtime/releases/download/v0.1.0-beta.8/${filename}`, {
+  redirect: 'manual', signal: AbortSignal.timeout(15000),
 });
+if (release.status !== 302) throw new Error('Expected a GitHub release asset redirect.');
+const target = new URL(release.headers.get('location'));
+if (target.origin !== 'https://release-assets.githubusercontent.com' || target.username || target.password)
+  throw new Error('Unexpected GitHub asset host.');
+const reply = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(15000) });
 if (reply.status !== 200 || !reply.body) throw new Error('Expected the public Runtime beta.8 archive.');
 const chunks = [];
 let bytes = 0;
