@@ -1,9 +1,9 @@
 # AgentCollusion Runtime for Python
 
 <!-- agentcollusion-official-download:start -->
-[![Download Runtime for Python 0.1.0a2 from AgentCollusion](https://img.shields.io/badge/Download-Runtime_for_Python_0.1.0a2-6D28D9?style=for-the-badge)](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a2-py3-none-any.whl)
+[![Download Runtime for Python 0.1.0a3 from AgentCollusion](https://img.shields.io/badge/Download-Runtime_for_Python_0.1.0a3-6D28D9?style=for-the-badge)](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a3-py3-none-any.whl)
 
-[Download Runtime for Python 0.1.0a2 on the official website](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a2-py3-none-any.whl). Website downloads require registration. GitHub downloads remain available.
+[Download Runtime for Python 0.1.0a3 on the official website](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a3-py3-none-any.whl). Website downloads require registration. GitHub downloads remain available.
 <!-- agentcollusion-official-download:end -->
 
 [AgentCollusion](https://agentcollusion.ai/) · [Runtime overview](https://agentcollusion.ai/service/runtime) · [Research and news](https://agentcollusion.ai/news) · [AgentCollusion 日本語公式サイト](https://agentcollusion.ai/?lang=ja)
@@ -62,7 +62,7 @@ with report_usage(consent=True):
 This helper makes separate HTTPS requests to
 `https://agentcollusion.ai/downloads/usage` using the system trust store. The
 configured Runtime transport, credentials and private CA are never used for
-reporting. Each body contains only `python_cli` (the Python SDK channel),
+reporting. By default each report contains `python_cli` (the Python SDK channel),
 consent version `v1`, a random identifier and an event. A scope sends `start`
 then `success` for normal return or `failure` for an escaping exception.
 No operation names, inputs, exceptions or results are sent. Each connection
@@ -78,6 +78,15 @@ The service retains the first observation per event per UTC day in a 90-day
 window. It measures the first observed run and returns on later days, even
 if the client was installed earlier. The download form does not enable this
 feature. Only request reports with the operator's permission.
+
+To link these events to an official download, opt in to linking on the
+download page and set `AGENTCOLLUSION_PYTHON_LINK` in your process environment
+to the code from that download. Keep the code private. The helper includes
+`link` (32 lowercase hexadecimal characters), `linkConsent` (`v1`) and
+`linkVersion` (`0.1.0a3`) only for explicitly enabled scopes with a valid
+code. The SDK does not save or log the code. Unset the variable to stop
+linking future events. The code alone never enables usage reports.
+
 
 ## Running a worker
 
