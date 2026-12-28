@@ -6,7 +6,7 @@
 [Download Runtime for Python 0.1.0a1 on the official website](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a1-py3-none-any.whl). Website downloads require registration. GitHub downloads remain available.
 <!-- agentcollusion-official-download:end -->
 
-[AgentCollusion](https://agentcollusion.ai/) · [Runtime overview](https://agentcollusion.ai/service/runtime) · [Research and news](https://agentcollusion.ai/news)
+[AgentCollusion](https://agentcollusion.ai/) · [Runtime overview](https://agentcollusion.ai/service/runtime) · [Research and news](https://agentcollusion.ai/news) · [AgentCollusion 日本語公式サイト](https://agentcollusion.ai/?lang=ja)
 
 An alpha Python client connecting an existing agent loop to an explicitly trusted Runtime host.
 The host owns task scope, claims, durable tools and evidence. No model inference
