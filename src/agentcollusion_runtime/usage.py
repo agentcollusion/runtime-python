@@ -11,6 +11,8 @@ from threading import Thread
 import time
 from typing import Iterator
 
+from . import __version__
+
 
 def _visitor(home: Path) -> str | None:
     file = home / ".agentcollusion-python_cli-usage-v1"
@@ -32,9 +34,14 @@ def _visitor(home: Path) -> str | None:
     return value
 
 
-def _post(visitor: str, event: str) -> None:
+def _post(visitor: str, event: str, link: str | None) -> None:
     try:
-        body = json.dumps(dict(product="python_cli", visitor=visitor, event=event, consent="v1"))
+        if os.environ.get("DO_NOT_TRACK") == "1":
+            return
+        payload = dict(product="python_cli", visitor=visitor, event=event, consent="v1")
+        if link is not None and link == os.environ.get("AGENTCOLLUSION_PYTHON_LINK"):
+            payload.update(link=link, linkConsent="v1", linkVersion=__version__)
+        body = json.dumps(payload)
         connection = HTTPSConnection("agentcollusion.ai", timeout=1.5)
         try:
             connection.request("POST", "/downloads/usage", body, {"Content-Type": "application/json"})
@@ -45,9 +52,9 @@ def _post(visitor: str, event: str) -> None:
         pass  # Never retry or expose transport errors to the application.
 
 
-def _emit(visitor: str, event: str) -> None:
+def _emit(visitor: str, event: str, link: str | None) -> None:
     try:
-        sender = Thread(target=_post, args=(visitor, event), daemon=True)
+        sender = Thread(target=_post, args=(visitor, event, link), daemon=True)
         sender.start()
         sender.join(1.6)
     except Exception:
@@ -66,11 +73,14 @@ def report_usage(*, consent: bool = False) -> Iterator[None]:
     if not visitor:
         yield
         return
-    _emit(visitor, "start")
+    # Never attach a code introduced or changed during an operation.
+    code = os.environ.get("AGENTCOLLUSION_PYTHON_LINK", "")
+    link = code if re.fullmatch("[0-9a-f]{32}", code) else None
+    _emit(visitor, "start", link)
     try:
         yield
     except BaseException:
-        _emit(visitor, "failure")
+        _emit(visitor, "failure", link)
         raise
     else:
-        _emit(visitor, "success")
+        _emit(visitor, "success", link)

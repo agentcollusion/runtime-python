@@ -1,7 +1,14 @@
-# Python client 0.1.0a2
+# Python client 0.1.0a3
 
-This release adds an optional way to report usage of selected Python SDK
-operations. The client still has no runtime dependencies. Installing the wheel
+To link these events to an official download, opt in to linking on the
+download page and set `AGENTCOLLUSION_PYTHON_LINK` in your process environment
+to the code from that download. Keep the code private. The helper includes
+`link` (32 lowercase hexadecimal characters), `linkConsent` (`v1`) and
+`linkVersion` (`0.1.0a3`) only for explicitly enabled scopes with a valid
+code. The SDK does not save or log the code. Unset the variable to stop
+linking future events. The code alone never enables usage reports.
+
+Reporting remains optional. The client still has no runtime dependencies. Installing the wheel
 or using RuntimeClient alone sends no usage reports.
 
 Use the helper only if you agree to share usage statistics:

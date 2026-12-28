@@ -1,6 +1,6 @@
 # Inspect an uncertain Python handoff
 
-For Python alpha `0.1.0a2` with Runtime `0.1.0-beta.8`. On writing requests, `ClientError`
+For Python alpha `0.1.0a3` with Runtime `0.1.0-beta.8`. On writing requests, `ClientError`
 and `TransportError` (including `ProtocolError`) conservatively carry
 `may_have_committed=True`. This proves neither an effect nor its absence. Local
 validation can fail before submission without that flag. The client never retries.
