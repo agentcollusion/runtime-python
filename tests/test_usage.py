@@ -38,7 +38,7 @@ class UsageTests(unittest.TestCase):
                 self.assertRegex(data["visitor"], "^[a-f0-9]{32}$")
                 self.assertEqual((data["product"], data["consent"]), ("python_cli", "v1"))
                 bodies.append(data)
-            https.assert_called_with("agentcollusion.ai", timeout=0.45)
+            https.assert_called_with("agentcollusion.ai", timeout=1.5)
             self.assertEqual([b["event"] for b in bodies],
                              ["start", "success", "start", "failure", "start", "success"])
             self.assertEqual(bodies[0]["visitor"], bodies[3]["visitor"])

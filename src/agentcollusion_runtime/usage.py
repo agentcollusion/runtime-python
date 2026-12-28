@@ -35,7 +35,7 @@ def _visitor(home: Path) -> str | None:
 def _post(visitor: str, event: str) -> None:
     try:
         body = json.dumps(dict(product="python_cli", visitor=visitor, event=event, consent="v1"))
-        connection = HTTPSConnection("agentcollusion.ai", timeout=0.45)
+        connection = HTTPSConnection("agentcollusion.ai", timeout=1.5)
         try:
             connection.request("POST", "/downloads/usage", body, {"Content-Type": "application/json"})
             connection.getresponse()
@@ -49,7 +49,7 @@ def _emit(visitor: str, event: str) -> None:
     try:
         sender = Thread(target=_post, args=(visitor, event), daemon=True)
         sender.start()
-        sender.join(0.5)
+        sender.join(1.6)
     except Exception:
         pass
 

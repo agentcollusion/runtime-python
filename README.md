@@ -67,7 +67,8 @@ consent version `v1`, a random identifier and an event. A scope sends `start`
 then `success` for normal return or `failure` for an escaping exception.
 No operation names, inputs, exceptions or results are sent. Each connection
 exposes the source IP to the service. Reports are best effort. The helper
-waits up to 500 ms per event and never retries.
+uses a 1.5 second socket timeout and waits up to 1.6 seconds per event.
+It never retries.
 
 The helper stores the identifier in `~/.agentcollusion-python_cli-usage-v1`.
 All processes sharing a home directory share that identifier. It rotates on
