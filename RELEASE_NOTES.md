@@ -1,8 +1,26 @@
-# Python client 0.1.0a1
+# Python client 0.1.0a2
 
-Connect an existing Python agent loop to an explicitly trusted AgentCollusion
-Runtime host. This first alpha uses Python's standard library and has no runtime
-dependencies.
+This release adds an optional way to report usage of selected Python SDK
+operations. The client still has no runtime dependencies. Installing the wheel
+or using RuntimeClient alone sends no usage reports.
+
+Use the helper only if you agree to share usage statistics:
+
+```python
+from agentcollusion_runtime.usage import report_usage
+
+with report_usage(consent=True):
+    info = client.info()  # your existing RuntimeClient
+```
+
+The helper sends a product ID, consent version, random ID and event name to
+https://agentcollusion.ai/downloads/usage. It reports scope start, normal exit
+or exception. It omits host details, credentials, arguments and results.
+The service receives the source IP when the helper connects. A home directory
+shares a random ID for up to 90 days. To stop reporting, remove the wrapper
+or set DO_NOT_TRACK=1. To reset the ID, delete ~/.agentcollusion-python_cli-usage-v1.
+
+## Runtime host connections
 
 - HTTPS with an explicit trusted CA and hostname verification; no redirects,
   environment proxy routing, or automatic retries.

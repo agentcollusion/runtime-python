@@ -1,9 +1,9 @@
 # AgentCollusion Runtime for Python
 
 <!-- agentcollusion-official-download:start -->
-[![Download Runtime for Python 0.1.0a1 from AgentCollusion](https://img.shields.io/badge/Download-Runtime_for_Python_0.1.0a1-6D28D9?style=for-the-badge)](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a1-py3-none-any.whl)
+[![Download Runtime for Python 0.1.0a2 from AgentCollusion](https://img.shields.io/badge/Download-Runtime_for_Python_0.1.0a2-6D28D9?style=for-the-badge)](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a2-py3-none-any.whl)
 
-[Download Runtime for Python 0.1.0a1 on the official website](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a1-py3-none-any.whl). Website downloads require registration. GitHub downloads remain available.
+[Download Runtime for Python 0.1.0a2 on the official website](https://agentcollusion.ai/downloads/register/agentcollusion_runtime-0.1.0a2-py3-none-any.whl). Website downloads require registration. GitHub downloads remain available.
 <!-- agentcollusion-official-download:end -->
 
 [AgentCollusion](https://agentcollusion.ai/) · [Runtime overview](https://agentcollusion.ai/service/runtime) · [Research and news](https://agentcollusion.ai/news) · [AgentCollusion 日本語公式サイト](https://agentcollusion.ai/?lang=ja)
@@ -45,6 +45,40 @@ for summary in client.inbox()["tasks"]:
     else:
         raise RuntimeError("Inspect the durable invocation before authorizing more work.")
 ```
+
+## Optional usage reports
+
+The SDK sends no usage reports by default. To measure one operation, wrap it
+explicitly with the standalone helper and opt in. Remove the wrapper, omit
+`consent`, set it to `False`, or set `DO_NOT_TRACK=1` to stop.
+
+```python
+from agentcollusion_runtime.usage import report_usage
+
+with report_usage(consent=True):
+    info = client.info()
+```
+
+This helper makes separate HTTPS requests to
+`https://agentcollusion.ai/downloads/usage` using the system trust store. The
+configured Runtime transport, credentials and private CA are never used for
+reporting. Each body contains only `python_cli` (the Python SDK channel),
+consent version `v1`, a random identifier and an event. A scope sends `start`
+then `success` for normal return or `failure` for an escaping exception.
+No operation names, inputs, exceptions or results are sent. Each connection
+exposes the source IP to the service. Reports are best effort. The helper
+waits up to 500 ms per event and never retries.
+
+The helper stores the identifier in `~/.agentcollusion-python_cli-usage-v1`.
+All processes sharing a home directory share that identifier. It rotates on
+the first opted-in use after 90 days. Delete the file to reset the identifier.
+
+The service retains the first observation per event per UTC day in a 90-day
+window. It measures the first observed run and returns on later days, even
+if the client was installed earlier. The download form does not enable this
+feature. Only request reports with the operator's permission.
+
+## Running a worker
 
 Use a private agent configuration produced by the Runtime CLI, and a tool the
 host has registered and explicitly granted to that task. Completion can also
